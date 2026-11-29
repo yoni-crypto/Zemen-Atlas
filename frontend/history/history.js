@@ -7,14 +7,14 @@ var state = {
   people: []
 };
 
-const API_BASE_URL = 'https://history-timeline-4a5q.onrender.com/api';
+const API_BASE_URL = '../data';
 
 function loadData() {
   return Promise.all([
-    fetch(`${API_BASE_URL}/rulers`).then(res => res.json()),
-    fetch(`${API_BASE_URL}/places`).then(res => res.json()),
-    fetch(`${API_BASE_URL}/battles`).then(res => res.json()),
-    fetch(`${API_BASE_URL}/people`).then(res => res.json())
+    fetch(`${API_BASE_URL}/rulers.json`).then(res => res.json()),
+    fetch(`${API_BASE_URL}/places.json`).then(res => res.json()),
+    fetch(`${API_BASE_URL}/battles.json`).then(res => res.json()),
+    fetch(`${API_BASE_URL}/people.json`).then(res => res.json())
   ]).then(function (results) { // result is array [rulerdata,places,..]
     state.rulers = results[0];
     state.places = results[1];

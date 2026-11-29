@@ -17,10 +17,22 @@ app.options('*', cors());
 
 app.use(express.json());
 
-mongoose.connect(process.env.MONGODB_URI , {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-});
+if (!process.env.MONGODB_URI) {
+  console.error('Missing MONGODB_URI environment variable.');
+} else {
+  mongoose
+    .connect(process.env.MONGODB_URI, {
+      useNewUrlParser: true,
+      useUnifiedTopology: true,
+      serverSelectionTimeoutMS: 5000
+    })
+    .then(() => {
+      console.log('Connected to MongoDB');
+    })
+    .catch((error) => {
+      console.error('MongoDB connection error:', error.message);
+    });
+}
 
 const Region = require('./models/Region');
 const Ruler = require('./models/Ruler');
@@ -30,6 +42,9 @@ const Place = require('./models/Place');
 const Product = require('./models/Product');
 const User = require('./models/User');
 const Order = require('./models/Order');
+const mapRoutes = require('./routes/mapRoutes');
+
+app.use('/api/map', mapRoutes);
 
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];

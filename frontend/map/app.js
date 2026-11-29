@@ -18,14 +18,14 @@ document.querySelectorAll('.auto-year').forEach(el => {
 
 var wikipediaCache = {};
 
-const API_BASE_URL = 'https://history-timeline-4a5q.onrender.com/api';
+const API_BASE_URL = '../data';
 
 function loadData() {
   return Promise.all([
-    fetch(`${API_BASE_URL}/rulers`).then(res => res.json()),
-    fetch(`${API_BASE_URL}/places`).then(res => res.json()),
-    fetch(`${API_BASE_URL}/battles`).then(res => res.json()),
-    fetch(`${API_BASE_URL}/people`).then(res => res.json())
+    fetch(`${API_BASE_URL}/rulers.json`).then(res => res.json()),
+    fetch(`${API_BASE_URL}/places.json`).then(res => res.json()),
+    fetch(`${API_BASE_URL}/battles.json`).then(res => res.json()),
+    fetch(`${API_BASE_URL}/people.json`).then(res => res.json())
   ]).then(function (results) {
     state.rulers = results[0];
     state.places = results[1];
@@ -43,6 +43,58 @@ var placeMarkers = [];
 var battleMarkers = [];
 var peopleMarkers = [];
 
+function showMapStatusBanner(message, isError) {
+  var mapEl = document.getElementById("map");
+  if (!mapEl) {
+    return;
+  }
+
+  var existing = document.getElementById("map-tile-status");
+  if (!message) {
+    if (existing) {
+      existing.remove();
+    }
+    return;
+  }
+
+  var banner = existing || document.createElement("div");
+  banner.id = "map-tile-status";
+  banner.setAttribute("role", isError ? "alert" : "status");
+  banner.className =
+    "absolute top-4 left-1/2 -translate-x-1/2 z-[1000] px-4 py-2 rounded text-xs font-medium shadow-lg border " +
+    (isError
+      ? "bg-red-950/90 text-red-100 border-red-500/40"
+      : "bg-neutral-900/90 text-white/80 border-white/15");
+  banner.textContent = message;
+
+  if (!existing) {
+    mapEl.appendChild(banner);
+  }
+}
+
+function fetchMapConfigFrom(baseOrigin) {
+  return fetch(baseOrigin + "/api/map/config")
+    .then(function (res) {
+      if (!res.ok) {
+        throw new Error("Map config unavailable (" + res.status + ")");
+      }
+      return res.json();
+    })
+    .then(function (config) {
+      var template = config.tileUrlTemplate || "/api/map/tiles/{z}/{x}/{y}.png";
+      return {
+        tileUrl: baseOrigin + template,
+        maxZoom: config.maxZoom || 19
+      };
+    });
+}
+
+function resolveMapTileConfig() {
+  return fetchMapConfigFrom("").catch(function () {
+    return fetchMapConfigFrom("http://localhost:5000");
+  });
+}
+
 function createMap() {
   map = L.map("map", {
     center: INITIAL_CENTER,
@@ -51,11 +103,52 @@ function createMap() {
     attributionControl: false
   });
 
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-    maxZoom: 19
-  }).addTo(map);
-
   L.control.zoom({ position: "bottomleft" }).addTo(map);
+  showMapStatusBanner("Loading map tiles...", false);
+
+  resolveMapTileConfig()
+    .then(function (tileConfig) {
+      var loadedCount = 0;
+      var errorCount = 0;
+      var tileLayer = L.tileLayer(tileConfig.tileUrl, {
+        maxZoom: tileConfig.maxZoom
+      });
+
+      tileLayer.on("tileload", function () {
+        loadedCount += 1;
+        showMapStatusBanner("", false);
+      });
+
+      tileLayer.on("load", function () {
+        if (loadedCount > 0) {
+          showMapStatusBanner("", false);
+        } else if (errorCount > 0) {
+          showMapStatusBanner(
+            "Unable to load map tiles. Verify CARTO_API_KEY in .env and restart the server.",
+            true
+          );
+        }
+      });
+
+      tileLayer.on("tileerror", function () {
+        errorCount += 1;
+        if (loadedCount === 0 && errorCount >= 3) {
+          showMapStatusBanner(
+            "Unable to load map tiles. Verify CARTO_API_KEY in .env and restart the server.",
+            true
+          );
+        }
+      });
+
+      tileLayer.addTo(map);
+    })
+    .catch(function (error) {
+      console.error("Failed to initialize map tile layer:", error);
+      showMapStatusBanner(
+        "Map tile configuration unavailable. Start frontend via `npm run dev` or start the backend server.",
+        true
+      );
+    });
 }
 
 function clearLayers() {

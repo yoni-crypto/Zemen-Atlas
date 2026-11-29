@@ -122,12 +122,14 @@ cd backend
 npm install
 ```
 
-Create a `.env` file:
+Create a `.env` file in `backend/` (see [backend/.env.example](backend/.env.example)):
 
 ```env
 PORT=5000
 MONGODB_URI=mongodb://localhost:27017/zemen-atlas
 JWT_SECRET=your_jwt_secret_key_here
+CARTO_API_KEY=your_carto_basemaps_api_key
+CARTO_BASEMAP_STYLE=dark_all
 ```
 
 Start the development server:
@@ -140,14 +142,22 @@ node server.js
 
 ### Frontend Setup
 
-```bash
-cd frontend
-# Serve using any static server (Live Server, http-server, etc.)
-# Example with npx
-npx http-server -p 3000
+Create a `.env` file in `frontend/` (see [frontend/.env.example](frontend/.env.example)) with your CARTO basemaps API key (`CARTO_API_KEY`):
+
+```env
+PORT=3000
+CARTO_API_KEY=your_carto_basemaps_api_key
+CARTO_BASEMAP_STYLE=dark_all
 ```
 
-Or simply open `frontend/index.html` in your browser.
+Then start the frontend server:
+
+```bash
+cd frontend
+npm run dev
+```
+
+This serves the static frontend on `http://localhost:3000` and proxies CARTO map tiles via `/api/map/tiles/{z}/{x}/{y}.png` so the API key stays server-side in `.env`.
 
 ---
 

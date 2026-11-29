@@ -1,0 +1,11 @@
+{
+  "name": "zemen-atlas-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static frontend and local map-tile proxy server for Zemen Atlas",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node server/server.js",
+    "test": "node --test tests/*.test.js"
+  }
+}
