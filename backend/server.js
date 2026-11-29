@@ -7,6 +7,8 @@ require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/zemen-atlas';
+const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 
 app.use(cors({
   origin: '*',
@@ -17,22 +19,10 @@ app.options('*', cors());
 
 app.use(express.json());
 
-if (!process.env.MONGODB_URI) {
-  console.error('Missing MONGODB_URI environment variable.');
-} else {
-  mongoose
-    .connect(process.env.MONGODB_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-      serverSelectionTimeoutMS: 5000
-    })
-    .then(() => {
-      console.log('Connected to MongoDB');
-    })
-    .catch((error) => {
-      console.error('MongoDB connection error:', error.message);
-    });
-}
+mongoose.connect(process.env.MONGODB_URI, {
+  useNewUrlParser: true,
+  useUnifiedTopology: true,
+});
 
 const Region = require('./models/Region');
 const Ruler = require('./models/Ruler');
@@ -49,12 +39,12 @@ app.use('/api/map', mapRoutes);
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
-  
+
   if (!token) {
     return res.status(401).json({ error: 'Access token required' });
   }
-  
-  jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret', (err, user) => {
+
+  jwt.verify(token, JWT_SECRET, (err, user) => {
     if (err) {
       return res.status(403).json({ error: 'Invalid token' });
     }
@@ -66,12 +56,12 @@ const authenticateToken = (req, res, next) => {
 app.post('/api/auth/signup', async (req, res) => {
   try {
     const { name, email, password, city, country } = req.body;
-    
+
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       return res.status(400).json({ error: 'User already exists' });
     }
-    
+
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = new User({
       name,
@@ -79,15 +69,15 @@ app.post('/api/auth/signup', async (req, res) => {
       password: hashedPassword,
       location: { city, country }
     });
-    
+
     await user.save();
-    
+
     const token = jwt.sign(
       { userId: user._id, email: user.email },
-      process.env.JWT_SECRET || 'fallback_secret',
+      JWT_SECRET,
       { expiresIn: '7d' }
     );
-    
+
     res.json({
       token,
       user: {
@@ -105,23 +95,23 @@ app.post('/api/auth/signup', async (req, res) => {
 app.post('/api/auth/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-    
+
     const user = await User.findOne({ email });
     if (!user) {
       return res.status(400).json({ error: 'Invalid credentials' });
     }
-    
+
     const isValidPassword = await bcrypt.compare(password, user.password);
     if (!isValidPassword) {
       return res.status(400).json({ error: 'Invalid credentials' });
     }
-    
+
     const token = jwt.sign(
       { userId: user._id, email: user.email },
-      process.env.JWT_SECRET || 'fallback_secret',
+      JWT_SECRET,
       { expiresIn: '7d' }
     );
-    
+
     res.json({
       token,
       user: {
@@ -148,14 +138,14 @@ app.get('/api/auth/me', authenticateToken, async (req, res) => {
 app.post('/api/orders', authenticateToken, async (req, res) => {
   try {
     const { items, total } = req.body;
-    
+
     const order = new Order({
       userId: req.user.userId,
       items,
       total,
       status: 'completed'
     });
-    
+
     await order.save();
     res.json(order);
   } catch (error) {
